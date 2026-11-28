@@ -191,39 +191,56 @@ if st.sidebar.button("Logout"):
     st.rerun()
 
 
-# ---------------- STUDENT PRIVATE DASHBOARD ----------------
 
+# ---------------- STUDENT DASHBOARD ----------------
 
 if user["role"] == "student":
 
     st.title("🎓 Student Dashboard")
-    st.write("Welcome! You can view your own attendance records.")
+    st.write("Welcome! Manage your face registration and attendance.")
 
-    # CHECK FACE REGISTRATION STATUS
     student_id = user["student_id"]
 
     face_status = get_face_registration_status(student_id)
 
     if face_status == "registered":
-
         st.success("Your face is registered successfully!")
-
-        st.divider()
-        st.subheader("📱 Mark Attendance")
-
-        mobile_face_attendance(student_id)
-
     else:
+        st.warning("Your face registration is not completed.")
 
-        st.divider()
+    st.divider()
+
+    student_action = st.radio(
+        "Choose an option",
+        [
+            "Mark Attendance",
+            "Register / Update Face"
+        ],
+        horizontal=True
+    )
+
+    if student_action == "Register / Update Face":
+
         st.subheader("📸 Face Registration")
 
         st.info(
-            "Please complete face registration first. "
-            "After successful model training, attendance will become available."
+            "Capture additional face photos to improve recognition. "
+            "You can register more photos even if your face is already registered."
         )
 
         mobile_face_capture(student_id)
+
+    elif student_action == "Mark Attendance":
+
+        st.subheader("📱 Mark Attendance")
+
+        if face_status == "registered":
+            mobile_face_attendance(student_id)
+        else:
+            st.warning(
+                "Please complete face registration and wait "
+                "for model training before marking attendance."
+            )
 
     st.divider()
 
