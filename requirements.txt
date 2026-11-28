@@ -1,0 +1,7 @@
+
+opencv-contrib-python==4.10.0.84
+numpy<2
+pandas
+streamlit
+Pillow
+openpyxl
