@@ -451,13 +451,13 @@ page = st.sidebar.radio(
         "Dashboard",
         "Register Student",
         "Bulk Registration",
+        "Import Existing Students",
         "Student Directory",
         "Student Accounts",
         "Attendance Records",
         "Reports"
     ]
 )
-
 st.sidebar.divider()
 st.sidebar.caption("AI Smart Attendance System | Python + OpenCV")
 
@@ -1155,3 +1155,133 @@ elif page == "Reports":
                 file_name="AI_Smart_Attendance_Report.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             )
+
+# ---------------- IMPORT EXISTING STUDENTS ----------------
+
+if page == "Import Existing Students":
+
+    st.title("📥 Import Existing Students")
+    st.write("Import student records from your local CSV file.")
+
+    uploaded_file = st.file_uploader(
+        "Upload students_export.csv",
+        type=["csv"],
+        key="existing_students_csv"
+    )
+
+    if uploaded_file is not None:
+
+        try:
+            import_data = pd.read_csv(
+                uploaded_file,
+                dtype=str
+            ).fillna("")
+
+            required_columns = [
+                "student_id",
+                "name",
+                "registration_date"
+            ]
+
+            if not all(col in import_data.columns
+                       for col in required_columns):
+                st.error("CSV must contain student_id, name and registration_date.")
+                st.stop()
+
+            import_data = import_data[required_columns]
+
+            import_data["student_id"] = (
+                import_data["student_id"].str.strip()
+            )
+            import_data["name"] = import_data["name"].str.strip()
+
+            import_data = import_data[
+                (import_data["student_id"] != "") &
+                (import_data["name"] != "")
+            ]
+
+            import_data = import_data.drop_duplicates(
+                subset=["student_id"],
+                keep="first"
+            )
+
+            st.subheader("Preview")
+            st.dataframe(import_data, use_container_width=True)
+
+            st.write("Students ready to import:", len(import_data))
+
+            if st.button("Import Students to Cloud Database"):
+
+                from database import create_tables
+
+                create_tables()
+
+                conn = connect_db()
+                cursor = conn.cursor()
+
+                inserted = 0
+
+                try:
+                    for _, student in import_data.iterrows():
+
+                        if student["registration_date"]:
+                            cursor.execute("""
+                                INSERT OR IGNORE INTO students
+                                (student_id, name, registration_date)
+                                VALUES (?, ?, ?)
+                            """, (
+                                student["student_id"],
+                                student["name"],
+                                student["registration_date"]
+                            ))
+                        else:
+                            cursor.execute("""
+                                INSERT OR IGNORE INTO students
+                                (student_id, name)
+                                VALUES (?, ?)
+                            """, (
+                                student["student_id"],
+                                student["name"]
+                            ))
+
+                        inserted += cursor.rowcount
+
+                    conn.commit()
+
+                finally:
+                    conn.close()
+
+                # Create login accounts for students without accounts
+                new_accounts = create_all_student_accounts()
+
+                st.success(
+                    f"Import completed! {inserted} new student records added."
+                )
+
+                st.success(
+                    f"{len(new_accounts)} new student login accounts created."
+                )
+
+                if new_accounts:
+
+                    credentials = pd.DataFrame(new_accounts)
+
+                    csv_data = credentials.to_csv(
+                        index=False
+                    ).encode("utf-8")
+
+                    st.download_button(
+                        "Download Student Login Credentials",
+                        data=csv_data,
+                        file_name="student_login_credentials.csv",
+                        mime="text/csv"
+                    )
+
+                    st.warning(
+                        "Save this credentials file securely. "
+                        "Students should change their temporary passwords "
+                        "when they first log in."
+                    )
+
+        except Exception as e:
+            st.error(f"Import failed: {e}")
