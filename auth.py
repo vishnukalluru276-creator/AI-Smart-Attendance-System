@@ -189,3 +189,50 @@ def create_all_student_accounts():
         conn.close()
 
     return created_accounts
+
+def provision_admin(username, password):
+    """Create or securely update the cloud Admin account."""
+    create_users_table()
+
+    if not username or len(password) < 10:
+        raise ValueError("Admin username or password is invalid.")
+
+    salt = secrets.token_hex(16)
+    password_hash = hash_password(password, salt)
+
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute(
+            "SELECT role FROM users WHERE username = ?",
+            (username,)
+        )
+        existing = cursor.fetchone()
+
+        if existing:
+            if existing[0] != "admin":
+                raise ValueError(
+                    "This username already belongs to a non-admin account."
+                )
+
+            cursor.execute("""
+                UPDATE users
+                SET password_hash = ?, salt = ?,
+                    must_change_password = 0
+                WHERE username = ? AND role = 'admin'
+            """, (password_hash, salt, username))
+
+        else:
+            cursor.execute("""
+                INSERT INTO users
+                (username, password_hash, salt, role,
+                 student_id, must_change_password)
+                VALUES (?, ?, ?, 'admin', NULL, 0)
+            """, (username, password_hash, salt))
+
+        conn.commit()
+        return True
+
+    finally:
+        conn.close()

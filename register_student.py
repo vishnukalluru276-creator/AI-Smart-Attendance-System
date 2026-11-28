@@ -17,7 +17,8 @@ from auth import (
     create_user,
     create_users_table,
     create_all_student_accounts,
-    update_password
+    update_password,
+    provision_admin
 )
 
 from mobile_camera import (
@@ -44,6 +45,11 @@ create_tables()
 
 
 create_users_table()
+if "admin" in st.secrets:
+    provision_admin(
+        st.secrets["admin"]["username"].strip(),
+        st.secrets["admin"]["password"]
+    )
 
 if "logged_in" not in st.session_state:
     st.session_state.logged_in = False
